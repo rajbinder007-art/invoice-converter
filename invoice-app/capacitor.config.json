@@ -1,0 +1,16 @@
+{
+  "appId": "com.bachitarsingh.invoiceconverter",
+  "appName": "Invoice Converter",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0
+    }
+  }
+}

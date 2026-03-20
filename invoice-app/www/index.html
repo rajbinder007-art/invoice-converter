@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice Converter – Bachitar Singh Lapran</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --accent: #f0883e;
+    --accent2: #58a6ff;
+    --green: #3fb950;
+    --red: #f85149;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface);
+  }
+  .logo {
+    width: 38px; height: 38px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .header-text h1 {
+    font-size: 15px; font-weight: 700; letter-spacing: 0.02em;
+    color: var(--text);
+  }
+  .header-text p {
+    font-size: 11px; color: var(--muted); font-family: var(--mono);
+    margin-top: 1px;
+  }
+  .badge {
+    margin-left: auto;
+    background: #1f2937;
+    border: 1px solid var(--border);
+    color: var(--green);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Main layout */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 0;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 28px 20px;
+    gap: 20px;
+  }
+
+  /* Left panel */
+  .left { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    padding: 48px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .drop-zone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(240,136,62,0.05) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: #1c1208;
+  }
+  .drop-zone.drag-over { border-style: solid; }
+  .drop-icon { font-size: 40px; margin-bottom: 12px; display: block; }
+  .drop-zone h2 { font-size: 15px; font-weight: 600; color: var(--text); }
+  .drop-zone p { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .drop-zone .formats {
+    display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap;
+  }
+  .fmt-badge {
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    padding: 3px 10px; border-radius: 4px; letter-spacing: 0.05em;
+  }
+  .fmt-badge.xls  { background: #1a3a1a; color: #4ade80; border: 1px solid #166534; }
+  .fmt-badge.csv  { background: #1a2e3a; color: #60cdff; border: 1px solid #0c4a6e; }
+  .fmt-badge.pdf  { background: #3a1a1a; color: #f87171; border: 1px solid #991b1b; }
+  #file-input { display: none; }
+
+  /* File list */
+  .file-list-section { background: var(--surface); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+  .section-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 600; color: var(--muted);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .count-badge {
+    background: var(--accent); color: #000;
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .file-list { max-height: 260px; overflow-y: auto; }
+  .file-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    transition: background 0.15s;
+  }
+  .file-item:last-child { border-bottom: none; }
+  .file-item:hover { background: var(--surface2); }
+  .file-ext {
+    font-family: var(--mono); font-size: 9px; font-weight: 700;
+    padding: 2px 6px; border-radius: 3px; flex-shrink: 0;
+    text-transform: uppercase;
+  }
+  .ext-xls  { background: #1a3a1a; color: #4ade80; }
+  .ext-xlsx { background: #1a3a1a; color: #4ade80; }
+  .ext-csv  { background: #1a2e3a; color: #60cdff; }
+  .ext-pdf  { background: #3a1a1a; color: #f87171; }
+  .file-name { flex: 1; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-status { flex-shrink: 0; font-family: var(--mono); font-size: 11px; }
+  .status-wait    { color: var(--muted); }
+  .status-working { color: var(--accent); }
+  .status-ok      { color: var(--green); }
+  .status-fail    { color: var(--red); }
+  .remove-btn {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-size: 14px; padding: 0 2px; line-height: 1;
+    transition: color 0.15s; flex-shrink: 0;
+  }
+  .remove-btn:hover { color: var(--red); }
+
+  .empty-state {
+    padding: 40px; text-align: center; color: var(--muted); font-size: 12px;
+  }
+
+  /* Action buttons */
+  .actions { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; padding: 12px 0; border-radius: 8px;
+    border: none; font-family: var(--sans); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.01em;
+  }
+  .btn-primary {
+    background: var(--accent); color: #000;
+  }
+  .btn-primary:hover { background: #e07728; transform: translateY(-1px); }
+  .btn-primary:disabled { background: #4a3520; color: #8b7355; cursor: not-allowed; transform: none; }
+  .btn-secondary {
+    background: var(--surface2); color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--surface); color: var(--text); }
+
+  /* Right panel */
+  .right { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Rules card */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+  }
+  .card-title {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .card-body { padding: 14px 16px; }
+
+  .owner-rule {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 9px 0; border-bottom: 1px solid var(--border);
+  }
+  .owner-rule:last-child { border-bottom: none; padding-bottom: 0; }
+  .owner-tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 3px 8px; border-radius: 4px; flex-shrink: 0; min-width: 58px; text-align: center;
+  }
+  .tag-sony   { background: #1a2e3a; color: #60cdff; border: 1px solid #0c4a6e; }
+  .tag-bunty  { background: #2a1a3a; color: #c084fc; border: 1px solid #7e22ce; }
+  .tag-acchar { background: #3a1a1a; color: #f87171; border: 1px solid #991b1b; }
+  .rule-trucks { font-family: var(--mono); font-size: 11px; color: var(--text); line-height: 1.5; }
+  .rule-note   { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* Log */
+  .log-body {
+    padding: 12px 16px; max-height: 220px; overflow-y: auto;
+    font-family: var(--mono); font-size: 11px; line-height: 1.7;
+  }
+  .log-line { display: flex; gap: 8px; }
+  .log-time { color: var(--muted); flex-shrink: 0; }
+  .log-msg  { color: var(--text); }
+  .log-ok   .log-msg { color: var(--green); }
+  .log-fail .log-msg { color: var(--red); }
+  .log-info .log-msg { color: var(--accent2); }
+
+  /* Progress bar */
+  .progress-wrap {
+    height: 3px; background: var(--surface2);
+    border-radius: 2px; overflow: hidden; margin-top: 8px;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .progress-wrap.visible { opacity: 1; }
+  .progress-bar {
+    height: 100%; background: var(--accent);
+    border-radius: 2px; width: 0%;
+    transition: width 0.4s ease;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    main { grid-template-columns: 1fr; }
+    .right { order: -1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📄</div>
+  <div class="header-text">
+    <h1>Invoice Converter — Bachitar Singh Lapran</h1>
+    <p>XLS · XLSX · CSV · PDF  →  Formatted Excel with GST &amp; TDS</p>
+  </div>
+  <div class="badge">● OFFLINE</div>
+</header>
+
+<main>
+  <!-- LEFT -->
+  <div class="left">
+
+    <!-- Drop zone -->
+    <div class="drop-zone" id="drop-zone">
+      <span class="drop-icon">⬆</span>
+      <h2>Drop invoice files here</h2>
+      <p>or click to browse your computer</p>
+      <div class="formats">
+        <span class="fmt-badge xls">XLS</span>
+        <span class="fmt-badge xls">XLSX</span>
+        <span class="fmt-badge csv">CSV</span>
+        <span class="fmt-badge pdf">PDF</span>
+      </div>
+      <input type="file" id="file-input" multiple accept=".xls,.xlsx,.csv,.pdf">
+    </div>
+
+    <!-- File list -->
+    <div class="file-list-section">
+      <div class="section-header">
+        <span>Files</span>
+        <span class="count-badge" id="file-count">0</span>
+      </div>
+      <div class="file-list" id="file-list">
+        <div class="empty-state">No files added yet</div>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="clearFiles()">🗑 Clear</button>
+      <button class="btn btn-primary" id="convert-btn" onclick="convertAll()" disabled>
+        ⚙ Convert &amp; Download
+      </button>
+    </div>
+
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right">
+
+    <!-- Owner rules -->
+    <div class="card">
+      <div class="card-title">Owner Rules</div>
+      <div class="card-body">
+        <div class="owner-rule">
+          <span class="owner-tag tag-sony">SONY</span>
+          <div>
+            <div class="rule-trucks">All other trucks</div>
+            <div class="rule-note">Shown as "S" per row, SONY on total</div>
+          </div>
+        </div>
+        <div class="owner-rule">
+          <span class="owner-tag tag-bunty">BUNTY</span>
+          <div>
+            <div class="rule-trucks">Ending: 2736, 2745, 2772</div>
+          </div>
+        </div>
+        <div class="owner-rule">
+          <span class="owner-tag tag-acchar">ACCHAR</span>
+          <div>
+            <div class="rule-trucks">Ending: 2763</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Column rules -->
+    <div class="card">
+      <div class="card-title">Output Format</div>
+      <div class="card-body" style="font-size:12px; line-height:1.8; color:var(--muted);">
+        <div><span style="color:var(--text); font-family:var(--mono);">Col J</span> — Amount + 18% GST</div>
+        <div><span style="color:var(--text); font-family:var(--mono);">Col K</span> — After 1% TDS <strong style="color:var(--accent)">(bold)</strong></div>
+        <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border)">
+          Single-challan groups: GST &amp; TDS shown on the data row directly.<br>
+          Multi-challan groups: TOTAL row with group subtotals.
+        </div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="card" style="flex:1">
+      <div class="card-title">Log</div>
+      <div class="log-body" id="log">
+        <div class="log-line log-info">
+          <span class="log-time">--:--:--</span>
+          <span class="log-msg">Ready. Add files to begin.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+// ── PDF.js setup ──────────────────────────────────────────────────────────────
+if (typeof pdfjsLib !== 'undefined') {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let files = [];
+
+// ── Owner logic ───────────────────────────────────────────────────────────────
+function getOwner(truck) {
+  const t = String(truck).trim();
+  const last4 = t.slice(-4);
+  if (['2736','2745','2772'].includes(last4)) return 'BUNTY';
+  if (last4 === '2763') return 'ACCHAR';
+  return 'SONY';
+}
+function gst(a)      { return Math.round(parseFloat(a) * 0.18 * 100) / 100; }
+function afterTds(a) { return Math.round((parseFloat(a) + gst(a)) * 0.99 * 1000) / 1000; }
+
+// ── Logging ───────────────────────────────────────────────────────────────────
+function log(msg, type='') {
+  const el = document.getElementById('log');
+  const now = new Date();
+  const t = now.toTimeString().slice(0,8);
+  const div = document.createElement('div');
+  div.className = `log-line ${type}`;
+  div.innerHTML = `<span class="log-time">${t}</span><span class="log-msg">${msg}</span>`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── File handling ─────────────────────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => addFiles(Array.from(e.target.files)));
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  addFiles(Array.from(e.dataTransfer.files));
+});
+
+function addFiles(newFiles) {
+  newFiles.forEach(f => {
+    const ext = f.name.split('.').pop().toLowerCase();
+    if (!['xls','xlsx','csv','pdf'].includes(ext)) {
+      log(`Skipped: ${f.name} (unsupported format)`, 'log-fail');
+      return;
+    }
+    if (files.find(x => x.file.name === f.name && x.file.size === f.size)) return;
+    files.push({ file: f, status: 'wait', ext });
+  });
+  renderList();
+  updateBtn();
+}
+
+function clearFiles() {
+  files = [];
+  renderList();
+  updateBtn();
+  fileInput.value = '';
+}
+
+function removeFile(idx) {
+  files.splice(idx, 1);
+  renderList();
+  updateBtn();
+}
+
+function renderList() {
+  const el = document.getElementById('file-list');
+  document.getElementById('file-count').textContent = files.length;
+  if (!files.length) {
+    el.innerHTML = '<div class="empty-state">No files added yet</div>';
+    return;
+  }
+  el.innerHTML = files.map((f, i) => `
+    <div class="file-item">
+      <span class="file-ext ext-${f.ext}">${f.ext}</span>
+      <span class="file-name" title="${f.file.name}">${f.file.name}</span>
+      <span class="file-status status-${f.status}">
+        ${{wait:'○', working:'◎', ok:'✓', fail:'✗'}[f.status]}
+      </span>
+      <button class="remove-btn" onclick="removeFile(${i})">×</button>
+    </div>
+  `).join('');
+}
+
+function updateBtn() {
+  document.getElementById('convert-btn').disabled = files.length === 0;
+}
+
+function setProgress(pct) {
+  const wrap = document.getElementById('progress-wrap');
+  const bar  = document.getElementById('progress-bar');
+  wrap.classList.toggle('visible', pct > 0 && pct < 100);
+  bar.style.width = pct + '%';
+}
+
+// ── Parsers ───────────────────────────────────────────────────────────────────
+function parseXLS(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        const meta = {};
+        let hdrRow = -1;
+
+        for (let i = 0; i < data.length; i++) {
+          const r = data[i];
+          const v0 = String(r[0] || '');
+          if (v0.includes('Bill No:'))    meta.bill_no   = v0.replace('Bill No:','').trim();
+          if (v0.includes('Bill Date:'))  meta.bill_date = v0.replace('Bill Date:','').trim();
+          if (v0.includes('Dist. Channel')) meta.dist_ch = v0.split(':').slice(1).join(':').trim();
+          if (v0.includes('Rupees in Word')) meta.words   = v0.replace(/Rupees in Word[:\s]*/,'').trim();
+          const v7 = String(r[7] || '');
+          if (v7.includes('Bill Sequence')) meta.bill_seq = v7.trim();
+          if (v7.includes('GSTIN') && !v7.includes('SAC')) meta.to_gstin = v7.trim();
+          if (String(r[0] || '').trim().toUpperCase() === 'SLNO') hdrRow = i;
+        }
+
+        meta.to_name = String(data[3]?.[7] || '').trim();
+        meta.to_addr = String(data[4]?.[7] || '').trim();
+        ['bill_no','bill_date','dist_ch','words','bill_seq','to_gstin','to_name','to_addr']
+          .forEach(k => meta[k] = meta[k] || '');
+
+        if (hdrRow < 0) return reject(new Error('Cannot find SLNO header row'));
+
+        const raw = [];
+        for (let i = hdrRow + 1; i < data.length; i++) {
+          const r = data[i];
+          const slno = String(r[0] || '').trim();
+          if (!slno || !/^\d+$/.test(slno)) continue;
+          // Detect truck column: look for truck-like value in row
+          let truckIdx = -1;
+          for (let c = 4; c < r.length; c++) {
+            if (/^(WB|OD|NL|HR|DL|UP|BR|TN|KA|MH|GJ|RJ)\w*\d{4,}$/.test(String(r[c]||'').trim())) {
+              truckIdx = c; break;
+            }
+          }
+          if (truckIdx < 0) continue;
+          try {
+            raw.push({
+              slno: parseInt(slno),
+              date: String(r[1] || '').trim(),
+              do_no: String(r[2] || '').trim(),
+              ship_no: String(r[3] || '').trim(),
+              truck: String(r[truckIdx] || '').trim(),
+              qty: parseInt(r[truckIdx+1]) || 0,
+              rate: parseFloat(r[truckIdx+2]) || 0,
+              amount: parseFloat(r[truckIdx+3]) || 0,
+            });
+          } catch(e) {}
+        }
+        if (!raw.length) return reject(new Error('No data rows found'));
+        resolve({ meta, raw });
+      } catch(e) { reject(e); }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function parseCSV(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const text = e.target.result;
+        const wb = XLSX.read(text, { type: 'string' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        // reuse same logic by faking an XLS parse
+        const fakeFile = new File([new Blob([XLSX.write(wb, {type:'array', bookType:'xlsx'})], {type:'application/vnd.ms-excel'})], file.name.replace('.csv','.xlsx'));
+        // simpler: just process data directly
+        let hdrRow = data.findIndex(r => String(r[0]||'').trim().toUpperCase() === 'SLNO');
+        if (hdrRow < 0) return reject(new Error('Cannot find SLNO header row'));
+        const meta = {};
+        for (let i = 0; i < hdrRow; i++) {
+          const v0 = String(data[i][0] || '');
+          if (v0.includes('Bill No:'))    meta.bill_no   = v0.replace('Bill No:','').trim();
+          if (v0.includes('Bill Date:'))  meta.bill_date = v0.replace('Bill Date:','').trim();
+          if (v0.includes('Dist. Channel')) meta.dist_ch = v0.split(':').slice(1).join(':').trim();
+          if (v0.includes('Rupees in Word')) meta.words  = v0.replace(/Rupees in Word[:\s]*/,'').trim();
+          const v7 = String(data[i][7] || '');
+          if (v7.includes('Bill Sequence')) meta.bill_seq = v7.trim();
+          if (v7.includes('GSTIN') && !v7.includes('SAC')) meta.to_gstin = v7.trim();
+        }
+        meta.to_name = String(data[3]?.[7] || '').trim();
+        meta.to_addr = String(data[4]?.[7] || '').trim();
+        ['bill_no','bill_date','dist_ch','words','bill_seq','to_gstin','to_name','to_addr']
+          .forEach(k => meta[k] = meta[k] || '');
+        const raw = [];
+        for (let i = hdrRow + 1; i < data.length; i++) {
+          const r = data[i];
+          const slno = String(r[0]||'').trim();
+          if (!slno || !/^\d+$/.test(slno)) continue;
+          let truckIdx = -1;
+          for (let c = 4; c < r.length; c++) {
+            if (/^(WB|OD|NL|HR|DL|UP|BR|TN|KA|MH|GJ|RJ)\w*\d{4,}$/.test(String(r[c]||'').trim())) {
+              truckIdx = c; break;
+            }
+          }
+          if (truckIdx < 0) continue;
+          raw.push({
+            slno: parseInt(slno),
+            date: String(r[1]||'').trim(), do_no: String(r[2]||'').trim(),
+            ship_no: String(r[3]||'').trim(), truck: String(r[truckIdx]||'').trim(),
+            qty: parseInt(r[truckIdx+1])||0, rate: parseFloat(r[truckIdx+2])||0,
+            amount: parseFloat(r[truckIdx+3])||0,
+          });
+        }
+        if (!raw.length) return reject(new Error('No data rows found'));
+        resolve({ meta, raw });
+      } catch(e) { reject(e); }
+    };
+    reader.readAsText(file);
+  });
+}
+
+async function parsePDF(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+
+  // Collect all text items with positions across all pages
+  const allItems = [];
+  let fullText = '';
+
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const tc   = await page.getTextContent();
+    const vp   = page.getViewport({ scale: 1 });
+    tc.items.forEach(item => {
+      const str = item.str.trim();
+      if (!str) return;
+      // y position from bottom; convert to top-relative
+      const y = Math.round(vp.height - item.transform[5]);
+      const x = Math.round(item.transform[4]);
+      allItems.push({ str, x, y, page: p });
+    });
+    fullText += tc.items.map(i => i.str).join(' ') + '\n';
+  }
+
+  // ── Meta extraction from full text ─────────────────────────────────────────
+  const meta = {};
+  const lines = fullText.split(/\n|\r/);
+  lines.forEach(line => {
+    if (/Bill No[:\s]+/.test(line))      { const m = line.match(/Bill No[:\s]+([\w\/\-]+)/);   if(m) meta.bill_no  = m[1]; }
+    if (/Bill Date[:\s]+/.test(line))    { const m = line.match(/Bill Date[:\s]+(\S+)/);        if(m) meta.bill_date= m[1]; }
+    if (/Dist\.\s*Channel/.test(line))   { const m = line.match(/Channel[:\s]+(.+)/);           if(m) meta.dist_ch  = m[1].trim(); }
+    if (/Bill Sequence/.test(line))      meta.bill_seq  = line.trim();
+    if (/20AADCA/.test(line))            meta.to_gstin  = line.trim();
+    if (/DALMIA/i.test(line))            meta.to_name   = 'DALMIA CEMENT (BHARAT) LIMITED';
+    if (/DCBL FACTORY/i.test(line) && !meta.to_name) meta.to_name = 'DCBL FACTORY-BOKARO';
+    if (/Rupees in Word/i.test(line))    meta.words     = line.replace(/Rupees in Word[:\s]*/i,'').trim();
+  });
+  meta.to_addr = (meta.to_name||'').includes('DALMIA')
+    ? 'VILLAGE GORABALI, BALIDIH PHASA-4, IV/A-7P4, BOKARO, INDUSTRIAL AREA BALIDIH, THANA JARIDIH, GORABALI, JARIDIH, BOKARO, JHARKHAND, 827014'
+    : 'BOKARO JHARKHAND';
+  ['bill_no','bill_date','dist_ch','words','bill_seq','to_gstin','to_name','to_addr']
+    .forEach(k => meta[k] = meta[k] || '');
+
+  // ── Row extraction: group items by Y position (same line = within 4px) ─────
+  // Sort by page then Y then X
+  allItems.sort((a,b) => a.page - b.page || a.y - b.y || a.x - b.x);
+
+  // Group into lines by Y proximity
+  const lineGroups = [];
+  let curGroup = [];
+  let curY = -999;
+  for (const item of allItems) {
+    if (Math.abs(item.y - curY) > 5) {
+      if (curGroup.length) lineGroups.push([...curGroup]);
+      curGroup = [item];
+      curY = item.y;
+    } else {
+      curGroup.push(item);
+    }
+  }
+  if (curGroup.length) lineGroups.push(curGroup);
+
+  // Each line group sorted by X → reconstruct text of each line
+  const textLines = lineGroups.map(grp => {
+    grp.sort((a,b) => a.x - b.x);
+    return grp.map(i => i.str).join(' ');
+  });
+
+  // ── Strategy 1: find truck column and parse surrounding numbers ─────────────
+  const raw = [];
+  const truckRe = /^(WB|OD|NL|HR|DL|UP|BR|TN|KA|MH|GJ|RJ|PB|AP|TS|CG|MP|JH|OR)[0-9A-Z]+\d{4}$/;
+  const dateRe  = /^\d{2}\/\d{2}\/\d{4}$/;
+
+  for (const line of textLines) {
+    const tokens = line.split(/\s+/).filter(Boolean);
+    // Look for truck token
+    const truckIdx = tokens.findIndex(t => truckRe.test(t));
+    if (truckIdx < 0) continue;
+    // First token should be a row number
+    const slnoT = tokens[0];
+    if (!/^\d{1,3}$/.test(slnoT)) continue;
+    // Find date
+    const dateT = tokens.find(t => dateRe.test(t)) || '';
+    // After truck: qty, rate, amount (numbers)
+    const afterTruck = tokens.slice(truckIdx+1).filter(t => /^[\d.]+$/.test(t));
+    if (afterTruck.length < 3) continue;
+    // do_no and ship_no are the large numbers before truck
+    const bigNums = tokens.slice(1, truckIdx).filter(t => /^\d{8,}$/.test(t));
+    raw.push({
+      slno:    parseInt(slnoT),
+      date:    dateT,
+      do_no:   bigNums[0] || '',
+      ship_no: bigNums[1] || '',
+      truck:   tokens[truckIdx],
+      qty:     parseInt(afterTruck[0]),
+      rate:    parseFloat(afterTruck[1]),
+      amount:  parseFloat(afterTruck[2]),
+    });
+  }
+
+  // ── Strategy 2: if strategy 1 failed, try full-text regex (looser) ─────────
+  if (!raw.length) {
+    const combined = textLines.join(' ');
+    // Truck pattern anywhere, grab surrounding tokens
+    const re2 = /(\d{1,3})\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{7,})\s+(\d{7,})\s+([A-Z]{2}[\dA-Z]+\d{4})\s+(\d{1,3})\s+([\d.]+)\s+([\d.]+)/g;
+    let m2;
+    while ((m2 = re2.exec(combined)) !== null) {
+      raw.push({
+        slno: parseInt(m2[1]), date: m2[2], do_no: m2[3], ship_no: m2[4],
+        truck: m2[5], qty: parseInt(m2[6]), rate: parseFloat(m2[7]), amount: parseFloat(m2[8]),
+      });
+    }
+  }
+
+  // Remove duplicates by slno
+  const seen = new Set();
+  const unique = raw.filter(r => { if(seen.has(r.slno)) return false; seen.add(r.slno); return true; });
+  unique.sort((a,b) => a.slno - b.slno);
+
+  if (!unique.length) throw new Error('Could not extract rows from PDF. Try saving the PDF as XLS/CSV from the source system for best results.');
+  return { meta, raw: unique };
+}
+
+// ── Excel builder (ExcelJS) ───────────────────────────────────────────────────
+async function buildExcel(meta, raw) {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Sheet1');
+
+  const colWidths = [5,12,13,14,8,13,10,8,12,12,14];
+  colWidths.forEach((w,i) => ws.getColumn(i+1).width = w);
+
+  const thin = { style:'thin', color:{ argb:'FF000000' } };
+  const allBorder = { top:thin, left:thin, bottom:thin, right:thin };
+  const HDR_FILL = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFD9E1F2' } };
+  const ACCENT_FILL = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF1A3A5C' } };
+
+  function cell(r, c, val, opts={}) {
+    const cell = ws.getCell(r, c);
+    cell.value = val;
+    cell.font = { name:'Arial', size: opts.size||10, bold: opts.bold||false };
+    cell.alignment = { horizontal: opts.align||'left', vertical:'middle', wrapText: opts.wrap||false };
+    if (opts.border !== false) cell.border = allBorder;
+    if (opts.fill) cell.fill = opts.fill;
+    return cell;
+  }
+
+  function merge(r1,c1,r2,c2, val, opts={}) {
+    ws.mergeCells(r1,c1,r2,c2);
+    return cell(r1, c1, val, opts);
+  }
+
+  // Row 1 - Title
+  ws.getRow(1).height = 22;
+  merge(1,1,1,11, 'Tax invoice', { bold:true, size:14, align:'center', border:false });
+
+  // Header block
+  merge(2,1,2,6,'FROM',{bold:true}); merge(2,7,2,11,'TO',{bold:true});
+  merge(3,1,3,6,'BACHITAR SINGH LAPRAN',{bold:true}); merge(3,7,3,11,meta.to_name,{bold:true});
+  ws.getRow(4).height = 32;
+  merge(4,1,4,6,'2ND FLOOR,5B,ASHUTOSH MUKHERJEE ROAD, KOLKATA-700020-WEST BENGAL',{wrap:true});
+  merge(4,7,4,11,meta.to_addr,{wrap:true});
+  merge(5,1,5,6,''); merge(5,7,5,11,'');
+  merge(6,1,6,6,'PAN NO:- ALQPL0064J',{bold:true}); merge(6,7,6,11,meta.to_gstin,{bold:true});
+  merge(7,1,7,6,'GSTIN:-  19ALQPL0064J1ZR',{bold:true}); merge(7,7,7,11,'SAC code: 996511',{bold:true});
+  merge(8,1,8,6,''); merge(8,7,8,11,meta.bill_seq);
+
+  merge(9, 1,9, 6,`Bill No: ${meta.bill_no}`,{bold:true});
+  merge(10,1,10,6,`Bill Date: ${meta.bill_date}`,{bold:true});
+  merge(11,1,11,6,`For Dist. Channel: ${meta.dist_ch}`,{bold:true});
+  merge(12,1,12,6,'WO Number: ',{bold:true});
+  for (let r=9;r<=12;r++) merge(r,7,r,11,'');
+
+  merge(13,1,13,11,'Place of Supply: West Bengal (19)',{bold:true});
+  merge(14,1,14,11,'BEING TRANSPORTATION CHARGES OF CEMENT FROM DCBL FACTORY-BOKARO TO DIFFERENT DESTINATIONS',{bold:true});
+
+  // Header row 15
+  ws.getRow(15).height = 32;
+  ['SLNO','BILL DATE','DO NO','SHIPPMENT NO','OWNER','TRUCK NO','QUANTITY','RATE','AMOUNT','PLUS 18% GST','AFTER 1% TDS']
+    .forEach((h,i) => cell(15,i+1,h,{bold:true,align:'center',fill:HDR_FILL,wrap:true}));
+
+  // Group data
+  const withOwner = raw.map(r => ({ ...r, owner: getOwner(r.truck) }));
+  const groups = [
+    { label:'SONY',   rows: withOwner.filter(r=>r.owner==='SONY')   },
+    { label:'BUNTY',  rows: withOwner.filter(r=>r.owner==='BUNTY')  },
+    { label:'ACCHAR', rows: withOwner.filter(r=>r.owner==='ACCHAR') },
+  ].filter(g => g.rows.length > 0);
+
+  let cur = 16;
+
+  for (const grp of groups) {
+    const single = grp.rows.length === 1;
+    const firstRow = cur;
+
+    for (let idx=0; idx < grp.rows.length; idx++) {
+      const r = grp.rows[idx];
+      const ownerLabel = grp.label === 'SONY' ? 'S' : (idx===0 ? grp.label : '');
+      cell(cur,1,r.slno,{align:'center'});
+      cell(cur,2,r.date,{align:'center'});
+      cell(cur,3,r.do_no,{align:'center'});
+      cell(cur,4,r.ship_no,{align:'center'});
+      cell(cur,5,ownerLabel,{bold: idx===0 && grp.label!=='SONY', align:'center'});
+      cell(cur,6,r.truck,{align:'center'});
+      cell(cur,7,r.qty,{align:'right'});
+      cell(cur,8,r.rate,{align:'right'});
+      cell(cur,9,r.amount,{align:'right'});
+      if (single) {
+        cell(cur,10,Math.round(r.amount*1.18*100)/100,{align:'right'});
+        cell(cur,11,afterTds(r.amount),{align:'right',bold:true});
+      } else {
+        cell(cur,10,0,{align:'right'});
+        cell(cur,11,'',{align:'right'});
+      }
+      cur++;
+    }
+
+    if (!single) {
+      const lastRow = cur - 1;
+      const sumAmt   = grp.rows.reduce((s,r)=>s+r.amount,0);
+      const plusGst  = Math.round(sumAmt*1.18*10)/10;
+      const afterSum = Math.round(grp.rows.reduce((s,r)=>s+afterTds(r.amount),0)*1000)/1000;
+      ws.mergeCells(cur,1,cur,5);
+      cell(cur,1,'');
+      cell(cur,6,'',{align:'right'});
+      cell(cur,7,'',{align:'right'});
+      cell(cur,8,'TOTAL',{bold:true,align:'center'});
+      const sumCell = ws.getCell(cur,9);
+      sumCell.value = { formula: `SUM(I${firstRow}:I${lastRow})` };
+      sumCell.font = { name:'Arial', size:10, bold:true };
+      sumCell.alignment = { horizontal:'right', vertical:'middle' };
+      sumCell.border = allBorder;
+      cell(cur,10,plusGst, {bold:true,align:'right'});
+      cell(cur,11,afterSum,{bold:true,align:'right'});
+      cur++;
+    }
+
+    // Blank separator
+    for (let c=1;c<=11;c++) cell(cur,c,'');
+    cur++;
+  }
+
+  // Grand total row
+  const allQty = raw.reduce((s,r)=>s+r.qty,0);
+  const allAmt = raw.reduce((s,r)=>s+r.amount,0);
+  const grandGst = Math.round(allAmt*1.18*10)/10;
+  ws.mergeCells(cur,1,cur,6);
+  cell(cur,1,'');
+  cell(cur,7,allQty,{bold:true,align:'right'});
+  cell(cur,8,'',{align:'right'});
+  cell(cur,9,allAmt,{bold:true,align:'right'});
+  cell(cur,10,grandGst,{bold:true,align:'right'});
+  cell(cur,11,'',{align:'right'});
+  cur++;
+
+  // Footer
+  const igst      = Math.round(allAmt*0.18*100)/100;
+  const roundOff  = Math.round((Math.round(allAmt+igst) - (allAmt+igst))*100)/100;
+  const grand     = Math.round(allAmt+igst+roundOff);
+
+  const footerRows = [
+    [`No. Of Challans : ${raw.length}`, 'CGST @ 9%', ''],
+    [meta.words,                         'SGST @ 9%', ''],
+    ['',                                 'IGST @ 18%', igst],
+    ['',                                 'Round off',  roundOff],
+    ['',                                 'Grand total', grand],
+  ];
+  footerRows.forEach(([left, label, val]) => {
+    const isGrand = label === 'Grand total';
+    merge(cur,1,cur,6, left, {wrap:true});
+    merge(cur,7,cur,9, label, {bold:isGrand, align:'right'});
+    merge(cur,10,cur,11, val==='' ? '' : val, {bold:isGrand, align:'right'});
+    cur++;
+  });
+
+  // Declaration
+  const decl = 'Declaration:\nI/we have taken registration under the CGST Act, 2017 and have exercised the option to pay tax on services of GTA in relation to transport of goods supplied by us under forward charge and have not reverted to reverse charge mechanism.';
+  ws.getRow(cur).height = 48;
+  merge(cur,1,cur+1,6, decl, {wrap:true});
+  merge(cur,7,cur+1,11,'');
+  cur += 2;
+  merge(cur,7,cur,11,'FOR BACHITAR SINGH LAPRAN',{bold:true,align:'center'});
+
+  return wb;
+}
+
+// ── Convert all ───────────────────────────────────────────────────────────────
+async function convertAll() {
+  const btn = document.getElementById('convert-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Converting...';
+
+  let ok = 0, fail = 0;
+  setProgress(5);
+
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    f.status = 'working';
+    renderList();
+    log(`Processing: ${f.file.name}`);
+
+    try {
+      let result;
+      const ext = f.ext;
+      if (ext === 'xls' || ext === 'xlsx') result = await parseXLS(f.file);
+      else if (ext === 'csv')              result = await parseCSV(f.file);
+      else if (ext === 'pdf')              result = await parsePDF(f.file);
+      else throw new Error('Unsupported format');
+
+      const wb = await buildExcel(result.meta, result.raw);
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = f.file.name.replace(/\.[^.]+$/, '_converted.xlsx');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      f.status = 'ok';
+      log(`✓ Saved: ${a.download}`, 'log-ok');
+      ok++;
+    } catch(e) {
+      f.status = 'fail';
+      log(`✗ Failed: ${f.file.name} — ${e.message}`, 'log-fail');
+      fail++;
+    }
+
+    renderList();
+    setProgress(Math.round((i+1)/files.length*100));
+  }
+
+  log(`─── Done: ${ok} converted, ${fail} failed ───`, 'log-info');
+  setProgress(0);
+  btn.disabled = false;
+  btn.textContent = '⚙ Convert & Download';
+}
+</script>
+</body>
+</html>
